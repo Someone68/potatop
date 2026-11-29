@@ -103,7 +103,7 @@ class Processes:
             for proc in proc_iter:
                 proclst.append(proc.info)
 
-            proclst.sort(key=SORT_BY["cpu_percent"], reverse=True)
+            proclst.sort(key=SORT_BY["memory_usage"], reverse=True)
             with self.lock:
                 self.procs = proclst
             self._stop.wait(1)

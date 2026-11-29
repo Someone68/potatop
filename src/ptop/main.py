@@ -1,4 +1,7 @@
+from functools import partial
+
 from prompt_toolkit import Application
+from prompt_toolkit.filters import Condition
 from prompt_toolkit.data_structures import Point
 from prompt_toolkit.formatted_text import StyleAndTextTuples, to_formatted_text
 from prompt_toolkit.key_binding import KeyBindings
@@ -123,21 +126,33 @@ root_container = HSplit(
 layout = Layout(root_container)
 kb = KeyBindings()
 
+confirming = Condition(lambda: stat.in_confirmation)
 
-@kb.add("q")
-@kb.add("c-c")
+
+@kb.add("y", filter=confirming)
+def _(event):
+    stat.recieve_user_input(True)
+
+
+@kb.add("n", filter=confirming)
+def _(event):
+    stat.recieve_user_input(False)
+
+
+@kb.add("q", filter=~confirming)
+@kb.add("c-c", filter=~confirming)
 def exit_(e):
     e.app.exit()
 
 
-@kb.add("up")
-@kb.add("k")
+@kb.add("up", filter=~confirming)
+@kb.add("k", filter=~confirming)
 def _(e):
     view.move(-1)
 
 
-@kb.add("down")
-@kb.add("j")
+@kb.add("down", filter=~confirming)
+@kb.add("j", filter=~confirming)
 def _(e):
     view.move(1)
 
@@ -153,22 +168,31 @@ def check_killed(pid):
     app.invalidate()
 
 
+def kill_proc(pid, yes: bool):
+    if not yes:
+        stat.set("Cancelled", "", 1)
+        return
+    proc = Process(pid)
+
+    try:
+        proc.terminate()
+        threading.Thread(target=check_killed, args=(pid,), daemon=True).start()
+        stat.set(f"Sent SIGTERM to {pid}")
+    except NoSuchProcess:
+        stat.set(f"No PID {pid}", "fg:ansiyellow")
+    except AccessDenied:
+        stat.set(f"Access denied to PID {pid}", "fg:ansired")
+
+
 @kb.add("x")
 def _(e):
     if view.selected_pid is None:
         return
-    proc = Process(view.selected_pid)
-
-    try:
-        proc.terminate()
-        threading.Thread(
-            target=check_killed, args=(view.selected_pid,), daemon=True
-        ).start()
-        stat.set(f"Sent SIGTERM to {view.selected_pid}")
-    except NoSuchProcess:
-        stat.set(f"No PID {view.selected_pid}", "fg:ansiyellow")
-    except AccessDenied:
-        stat.set(f"Access denied to PID {view.selected_pid}", "fg:ansired")
+    stat.start_yes_no(
+        f"Send SIGTERM to PID {view.selected_pid}? (y/n) ",
+        partial(kill_proc, view.selected_pid),
+        "fg:ansiblack bg:ansiwhite",
+    )
 
 
 app = Application(key_bindings=kb, layout=layout, full_screen=True, refresh_interval=1)

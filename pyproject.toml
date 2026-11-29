@@ -1,7 +1,7 @@
 [project]
 name = "ptop"
 requires-python = ">= 3.11.10"
-dependencies = ["blessed", "click", "prompt-toolkit", "psutil", "rich"]
+dependencies = ["click", "prompt-toolkit", "psutil"]
 dynamic = ["version"]
 
 [project.scripts]
