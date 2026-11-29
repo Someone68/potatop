@@ -1,6 +1,6 @@
 from prompt_toolkit import Application
 from prompt_toolkit.data_structures import Point
-from prompt_toolkit.formatted_text import StyleAndTextTuples
+from prompt_toolkit.formatted_text import StyleAndTextTuples, to_formatted_text
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.layout.containers import HSplit, Window, VSplit
 from prompt_toolkit.layout.controls import FormattedTextControl
@@ -19,6 +19,26 @@ cpu = Cpu()
 proc = Processes()
 stat = Status()
 
+WARNING_THRESHOLDS = {"CPU%": (5, 25), "MEM%": (10, 25)}
+
+
+def style_process(col: str, text: str) -> str:
+    if col in ("CPU%", "MEM%"):
+        try:
+            v = float(text)
+        except ValueError:
+            return "fg:ansibrightblack"
+        if v >= WARNING_THRESHOLDS[col][1]:
+            return "fg:ansired bold"
+        if v >= WARNING_THRESHOLDS[col][0]:
+            return "fg:ansiyellow"
+        return "fg:ansigreen"
+    if col == "User" and text == "root":
+        return "fg:ansimagenta"
+    if col == "PID":
+        return "fg:ansiblue"
+    return ""
+
 
 class ProcessView:
     def __init__(self) -> None:
@@ -26,8 +46,8 @@ class ProcessView:
         self.track_proc = False
         self._idx = 0
         self._procs = None
-        self._header: list[str] = []
-        self._body: list[str] = []
+        self._header: list[StyleAndTextTuples] = []
+        self._body: list[StyleAndTextTuples] = []
         self._pids: list[int] = []
 
     def _update(self):
@@ -36,8 +56,9 @@ class ProcessView:
             return
         self._procs = procs
         rendered = render_table(*get_table(ATTRS, procs))
-        self._header = rendered[0]
-        self._body = rendered[1]
+        self._header, self._body = render_table(
+            *get_table(ATTRS, procs), style=style_process
+        )
         self._pids = [p["pid"] for p in procs]
 
     def idx(self) -> int:
@@ -60,14 +81,18 @@ class ProcessView:
 
     def render_header(self):
         self._update()
-        return "\n".join(self._header)
+        return self._header[0] if self._header else []
 
     def render_body(self) -> StyleAndTextTuples:
-        idx = self.idx()
-        return [
-            ("reverse" if n == idx else "", line + "\n")
-            for n, line in enumerate(self._body)
-        ]
+        i = self.idx()
+        out: StyleAndTextTuples = []
+        for n, frags in enumerate(self._body):
+            if n == i:
+                out += to_formatted_text(frags, style="bg:#3a3a3a")
+            else:
+                out += frags
+            out.append(("", "\n"))
+        return out
 
 
 view = ProcessView()
