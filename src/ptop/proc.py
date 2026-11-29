@@ -1,6 +1,6 @@
 import threading
 from time import sleep
-from typing import Any
+from typing import Any, Callable
 
 import psutil
 
@@ -46,13 +46,18 @@ def fetch_attrs(keys) -> list[str]:
     return [a for a in needed if a is not None and hasattr(psutil.Process, a)]
 
 
+NCPU = psutil.cpu_count() or 1
+
+
 def fmt(key, val):
     if val is None:
         return "-"
     if key == "memory_usage":
         return f"{val.rss / 1024**2:.1f}M"
-    if key in ("cpu_percent", "memory_percent"):
+    if key == "memory_percent":
         return f"{val:.1f}"
+    if key == "cpu_percent":
+        return f"{val / NCPU:.1f}"
     if key == "environ":
         return f"{len(val)} vars"
     if key in ("open_files", "net_connections"):
@@ -78,6 +83,12 @@ def get_table(keys, procs):
     return headers, rows
 
 
+SORT_BY: dict[str, Callable] = {
+    "cpu_percent": lambda i: i.get("cpu_percent") or 0,
+    "memory_usage": lambda i: i.get("memory_info").rss or 0,
+}
+
+
 class Processes:
     def __init__(self) -> None:
         self.procs: list[dict[str, Any]] | None = None
@@ -92,7 +103,7 @@ class Processes:
             for proc in proc_iter:
                 proclst.append(proc.info)
 
-            proclst.sort(key=lambda i: i.get("cpu_percent") or 0, reverse=True)
+            proclst.sort(key=SORT_BY["cpu_percent"], reverse=True)
             with self.lock:
                 self.procs = proclst
             self._stop.wait(1)
