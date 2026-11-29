@@ -7,17 +7,23 @@ from prompt_toolkit.layout.controls import FormattedTextControl
 from prompt_toolkit.layout.layout import Layout
 import threading
 
+from prompt_toolkit.shortcuts import yes_no_dialog
+from psutil import AccessDenied, NoSuchProcess, Process, TimeoutExpired
+
 from ptop.cpu import Cpu
 from ptop.proc import ATTRS, Processes, get_table
+from ptop.statusbar import Status
 from ptop.table import render_table
 
 cpu = Cpu()
 proc = Processes()
+stat = Status()
 
 
 class ProcessView:
     def __init__(self) -> None:
         self.selected_pid = None
+        self.track_proc = False
         self._idx = 0
         self._procs = None
         self._header: list[str] = []
@@ -38,10 +44,10 @@ class ProcessView:
         self._update()
         if not self._pids:
             return 0
-        if self.selected_pid in self._pids:
+        if self.track_proc and self.selected_pid in self._pids:
             self._idx = self._pids.index(self.selected_pid)
-            return self._idx
-        self._idx = min(self._idx, len(self._pids) - 1)
+        else:
+            self._idx = min(self._idx, len(self._pids) - 1)
         self.selected_pid = self._pids[self._idx]
         return self._idx
 
@@ -85,6 +91,7 @@ root_container = HSplit(
         Window(height=1, char="─"),
         Window(content=FormattedTextControl(text=view.render_header)),
         body_window,
+        Window(height=1, content=FormattedTextControl(text=stat.text)),
     ]
 )
 
@@ -108,6 +115,35 @@ def _(e):
 @kb.add("j")
 def _(e):
     view.move(1)
+
+
+def check_killed(pid):
+    try:
+        Process(pid).wait(timeout=3)
+        stat.set(f"{pid} exited")
+    except TimeoutExpired:
+        stat.set(f"{pid} still running after SIGTERM", "fg:ansired")
+    except NoSuchProcess:
+        stat.set(f"{pid} exited")
+    app.invalidate()
+
+
+@kb.add("x")
+def _(e):
+    if view.selected_pid is None:
+        return
+    proc = Process(view.selected_pid)
+
+    try:
+        proc.terminate()
+        threading.Thread(
+            target=check_killed, args=(view.selected_pid,), daemon=True
+        ).start()
+        stat.set(f"Sent SIGTERM to {view.selected_pid}")
+    except NoSuchProcess:
+        stat.set(f"No PID {view.selected_pid}", "fg:ansiyellow")
+    except AccessDenied:
+        stat.set(f"Access denied to PID {view.selected_pid}", "fg:ansired")
 
 
 app = Application(key_bindings=kb, layout=layout, full_screen=True, refresh_interval=1)
