@@ -11,6 +11,7 @@ class Status:
     def __init__(self) -> None:
         self.msg = ""
         self.style = ""
+        self.default_message: StyleAndTextTuples | None = []
         self.in_confirmation = False
         self.display_until = 0.0
         self._on_answer: Callable[[bool], None] | None = None
@@ -56,5 +57,5 @@ class Status:
     def text(self) -> StyleAndTextTuples:
         if time.monotonic() > self.display_until:
             self.in_confirmation = False
-            return []
+            return self.default_message or []
         return [(self.style, self.msg)]

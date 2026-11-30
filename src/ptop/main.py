@@ -18,7 +18,7 @@ from ptop.memory import Memory
 from ptop.proc import ATTRS, Processes, get_table
 from ptop.statusbar import Status
 from ptop.table import render_table
-from ptop.util import autofmt_bytes
+from ptop.util import autofmt_bytes, autostyle_text
 
 cpu = Cpu()
 mem = Memory()
@@ -26,6 +26,19 @@ proc = Processes()
 stat = Status()
 
 WARNING_THRESHOLDS = {"CPU%": (5, 25), "MEM%": (10, 25)}
+
+KEYBIND_STYLE = "bold bg:ansibrightblue fg:ansiblack"
+
+statusbar_text: StyleAndTextTuples = [
+    (KEYBIND_STYLE, "↑/k"),
+    ("bold", " ScrlUp "),
+    (KEYBIND_STYLE, "↓/j"),
+    ("bold", " ScrlDown "),
+    (KEYBIND_STYLE, "x"),
+    ("bold", " Kill "),
+    (KEYBIND_STYLE, "q"),
+    ("bold", " Quit "),
+]
 
 
 def style_process(col: str, text: str) -> str:
@@ -65,6 +78,7 @@ class ProcessView:
             *get_table(ATTRS, procs), style=style_process
         )
         self._pids = [p["pid"] for p in procs]
+        stat.default_message = statusbar_text
 
     def idx(self) -> int:
         self._update()
@@ -93,7 +107,7 @@ class ProcessView:
         out: StyleAndTextTuples = []
         for n, frags in enumerate(self._body):
             if n == i:
-                out += to_formatted_text(frags, style="bg:#3a3a3a")
+                out += to_formatted_text(frags, style="bg:#3a3a3a bold")
             else:
                 out += frags
             out.append(("", "\n"))
