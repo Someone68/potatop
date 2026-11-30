@@ -14,11 +14,14 @@ from prompt_toolkit.shortcuts import yes_no_dialog
 from psutil import AccessDenied, NoSuchProcess, Process, TimeoutExpired
 
 from ptop.cpu import Cpu
+from ptop.memory import Memory
 from ptop.proc import ATTRS, Processes, get_table
 from ptop.statusbar import Status
 from ptop.table import render_table
+from ptop.util import autofmt_bytes
 
 cpu = Cpu()
+mem = Memory()
 proc = Processes()
 stat = Status()
 
@@ -58,7 +61,6 @@ class ProcessView:
         if procs is self._procs:
             return
         self._procs = procs
-        rendered = render_table(*get_table(ATTRS, procs))
         self._header, self._body = render_table(
             *get_table(ATTRS, procs), style=style_process
         )
@@ -110,11 +112,29 @@ body_window = Window(
 
 root_container = HSplit(
     [
-        Window(
-            always_hide_cursor=True,
-            content=FormattedTextControl(
-                text=lambda: f"CPU: {cpu.used_percentage:.1f}% {cpu.temperature}°C"
-            ),
+        VSplit(
+            [
+                HSplit(
+                    [
+                        Window(content=FormattedTextControl(text="CPU")),
+                        Window(
+                            content=FormattedTextControl(
+                                text=lambda: f"Used: {cpu.used_percentage:.1f}% Temp: {cpu.temperature}°C"
+                            )
+                        ),
+                    ]
+                ),
+                HSplit(
+                    [
+                        Window(content=FormattedTextControl(text="Memory")),
+                        Window(
+                            content=FormattedTextControl(
+                                text=lambda: f"Used: {autofmt_bytes(mem.data.used)} ({mem.data.percent}%) Total: {autofmt_bytes(mem.data.total)}\nAvailable: {autofmt_bytes(mem.data.available)} Free: {autofmt_bytes(mem.data.free)}"
+                            )
+                        ),
+                    ]
+                ),
+            ]
         ),
         Window(height=1, char="─"),
         Window(content=FormattedTextControl(text=view.render_header)),
@@ -200,6 +220,7 @@ app = Application(key_bindings=kb, layout=layout, full_screen=True, refresh_inte
 
 def main():
     threading.Thread(target=cpu.poll, daemon=True).start()
+    threading.Thread(target=mem.poll, daemon=True).start()
     threading.Thread(target=proc.poll, daemon=True).start()
     app.run()
 
