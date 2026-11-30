@@ -29,7 +29,7 @@ WARNING_THRESHOLDS = {"CPU%": (5, 25), "MEM%": (10, 25)}
 
 KEYBIND_STYLE = "bold bg:ansibrightblue fg:ansiblack"
 
-statusbar_text: StyleAndTextTuples = [
+DEFAULT_STATUSBAR: StyleAndTextTuples = [
     (KEYBIND_STYLE, "↑/k"),
     ("bold", " ScrlUp "),
     (KEYBIND_STYLE, "↓/j"),
@@ -39,6 +39,8 @@ statusbar_text: StyleAndTextTuples = [
     (KEYBIND_STYLE, "q"),
     ("bold", " Quit "),
 ]
+
+stat.default_message = DEFAULT_STATUSBAR
 
 
 def style_process(col: str, text: str) -> str:
@@ -78,7 +80,6 @@ class ProcessView:
             *get_table(ATTRS, procs), style=style_process
         )
         self._pids = [p["pid"] for p in procs]
-        stat.default_message = statusbar_text
 
     def idx(self) -> int:
         self._update()
