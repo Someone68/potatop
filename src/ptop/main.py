@@ -1,6 +1,7 @@
 from functools import partial
 
 from prompt_toolkit import Application
+from prompt_toolkit.application import get_app
 from prompt_toolkit.filters import Condition
 from prompt_toolkit.data_structures import Point
 from prompt_toolkit.formatted_text import StyleAndTextTuples, to_formatted_text
@@ -15,7 +16,14 @@ from psutil import AccessDenied, NoSuchProcess, Process, TimeoutExpired
 
 from ptop.cpu import Cpu
 from ptop.memory import Memory
-from ptop.proc import ATTRS, Processes, get_table
+from ptop.proc import (
+    ATTRS,
+    COL_ALIGN_DISPLAY,
+    COL_TRUNCATE_DISPLAY,
+    COL_WIDTHS_DISPLAY,
+    Processes,
+    get_table,
+)
 from ptop.statusbar import Status
 from ptop.table import render_table
 from ptop.util import autofmt_bytes, autostyle_text
@@ -65,6 +73,7 @@ class ProcessView:
     def __init__(self) -> None:
         self.selected_pid = None
         self.track_proc = False
+        self._width = 0
         self._idx = 0
         self._procs = None
         self._header: list[StyleAndTextTuples] = []
@@ -73,11 +82,18 @@ class ProcessView:
 
     def _update(self):
         procs = proc.get_procs() or []
-        if procs is self._procs:
+        width = get_app().output.get_size().columns
+        if procs is self._procs and width == self._width:
             return
+        self._width = width
         self._procs = procs
         self._header, self._body = render_table(
-            *get_table(ATTRS, procs), style=style_process
+            *get_table(ATTRS, procs),
+            style=style_process,
+            widths=COL_WIDTHS_DISPLAY,
+            align=COL_ALIGN_DISPLAY,
+            trunc=COL_TRUNCATE_DISPLAY,
+            max_width=width,
         )
         self._pids = [p["pid"] for p in procs]
 

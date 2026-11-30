@@ -1,20 +1,40 @@
 import threading
 from time import sleep
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 
 import psutil
+
+from ptop.table import Align, Side
 
 ATTRS = [
     "pid",
     "name",
-    "exe",
     "username",
     "memory_usage",
     "cpu_percent",
     "num_threads",
+    "exe",
 ]
 
-ATTRS_MAP = {
+COL_WIDTHS = {
+    "pid": 8,
+    "name": (6, None),
+    "exe": (12, None),
+    "username": (4, 8),
+    "memory_usage": (None, None),
+    "cpu_percent": (None, None),
+}
+
+COL_ALIGN: dict[str, Align] = {
+    "pid": "right",
+    "cpu_percent": "right",
+    "memory_percent": "right",
+    "memory_usage": "right",
+}
+
+COL_TRUNCATE: dict[str, Side] = {"exe": "left"}
+
+ATTRS_MAP: dict[str, str] = {
     "net_connections": "Network",
     "cpu_affinity": "CPU Affinity",
     "cpu_num": "CPU Core",
@@ -28,7 +48,7 @@ ATTRS_MAP = {
     "memory_usage": "MemB",
     "name": "Name",
     "num_ctx_switches": "# CTX Switches",
-    "num_threads": "#Threads",
+    "num_threads": "#T",
     "open_files": "Open Files",
     "pid": "PID",
     "ppid": "PPID",
@@ -38,6 +58,11 @@ ATTRS_MAP = {
     "username": "User",
 }
 
+COL_WIDTHS_DISPLAY = {ATTRS_MAP[k]: v for k, v in COL_WIDTHS.items()}
+COL_ALIGN_DISPLAY: dict[str, Align] = {ATTRS_MAP[k]: v for k, v in COL_ALIGN.items()}
+COL_TRUNCATE_DISPLAY: dict[str, Side] = {
+    ATTRS_MAP[k]: v for k, v in COL_TRUNCATE.items()
+}
 DERIVED = {"memory_usage": "memory_info"}
 
 
