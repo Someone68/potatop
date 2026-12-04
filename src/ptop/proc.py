@@ -108,7 +108,7 @@ def get_table(keys, procs):
     return headers, rows
 
 
-SORT_BY: dict[str, Callable] = {
+SORTERS: dict[str, Callable] = {
     "cpu_percent": lambda i: i.get("cpu_percent") or 0,
     "memory_usage": lambda i: i.get("memory_info").rss or 0,
 }
@@ -128,7 +128,7 @@ class Processes:
             for proc in proc_iter:
                 proclst.append(proc.info)
 
-            proclst.sort(key=SORT_BY["memory_usage"], reverse=True)
+            proclst.sort(key=SORTERS["memory_usage"], reverse=True)
             with self.lock:
                 self.procs = proclst
             self._stop.wait(1)
