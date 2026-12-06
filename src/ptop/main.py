@@ -363,7 +363,7 @@ def _(e):
 @kb.add("right", filter=nor)
 @kb.add("l", filter=nor)
 def _(e):
-    view.sort_by = (view.sort_by - 1) % len(SORTERS)
+    view.sort_by = (view.sort_by + 1) % len(SORTERS)
 
 
 @kb.add("down", filter=nor)
