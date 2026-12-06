@@ -288,7 +288,7 @@ root_container = HSplit(
                                             if view.reverse_sort
                                             else ("", "")
                                         ),
-                                        ("ansibrightblack", "❯"),
+                                        ("ansibrightblack", "❯ "),
                                     ]
                                 ),
                             ),
