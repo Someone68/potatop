@@ -400,7 +400,7 @@ def kill_proc(pid, yes: bool):
         stat.set(f"Access denied to PID {pid}", "fg:ansired")
 
 
-@kb.add("x")
+@kb.add("x", filter=nor)
 def _(e):
     if view.selected_pid is None:
         return
