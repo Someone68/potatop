@@ -210,7 +210,7 @@ body_window = Window(
 
 search = TextArea(
     multiline=False,
-    prompt=" / ",
+    prompt=" /",
     height=1,
 )
 
@@ -260,7 +260,7 @@ root_container = HSplit(
                             ConditionalContainer(
                                 Window(
                                     content=FormattedTextControl(
-                                        text=autostyle_text(
+                                        text=lambda: autostyle_text(
                                             text=f" {view.num_procs} processes",
                                             style_all="bold",
                                         )
@@ -327,6 +327,7 @@ def _(e):
 
 
 @kb.add("escape")
+@kb.add("delete")
 def _(e):
     search.text = ""
     e.app.layout.focus(body_window)
