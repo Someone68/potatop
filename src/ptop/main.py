@@ -1,12 +1,20 @@
 from functools import partial
+from typing import Callable
 
 from prompt_toolkit import Application
+from prompt_toolkit.widgets import Frame, HorizontalLine, TextArea
 from prompt_toolkit.application import get_app
-from prompt_toolkit.filters import Condition
+from prompt_toolkit.filters import Condition, has_focus
 from prompt_toolkit.data_structures import Point
 from prompt_toolkit.formatted_text import StyleAndTextTuples, to_formatted_text
 from prompt_toolkit.key_binding import KeyBindings
-from prompt_toolkit.layout.containers import HSplit, Window, VSplit
+from prompt_toolkit.layout.containers import (
+    ConditionalContainer,
+    HSplit,
+    Window,
+    VSplit,
+    WindowAlign,
+)
 from prompt_toolkit.layout.controls import FormattedTextControl
 from prompt_toolkit.layout.layout import Layout
 import threading
@@ -18,6 +26,7 @@ from ptop.cpu import Cpu
 from ptop.memory import Memory
 from ptop.proc import (
     ATTRS,
+    ATTRS_MAP,
     COL_ALIGN_DISPLAY,
     COL_TRUNCATE_DISPLAY,
     COL_WIDTHS_DISPLAY,
@@ -33,15 +42,33 @@ mem = Memory()
 proc = Processes()
 stat = Status()
 
+
+SORTERS: dict[str, Callable] = {
+    "cpu_percent": lambda i: i.get("cpu_percent") or 0,
+    "memory_usage": lambda i: m.rss if (m := i.get("memory_info")) else 0,
+    "pid": lambda i: i.get("pid") or 0,
+    "num_threads": lambda i: i.get("num_threads") or 0,
+    "name": lambda i: (i.get("name") or "").casefold(),
+    "exe": lambda i: " ".join(i.get("exe") or []).casefold(),
+    "username": lambda i: (i.get("username") or "").casefold(),
+}
+
+ASCENDING_DEFAULT = {"name", "command", "user"}
+
+sorters_list: list = list(SORTERS.keys())
+
 WARNING_THRESHOLDS = {"CPU%": (5, 25), "MEM%": (10, 25)}
 
-KEYBIND_STYLE = "bold bg:ansibrightblue fg:ansiblack"
+KEYBIND_STYLE = "bold fg:ansimagenta"
 
 DEFAULT_STATUSBAR: StyleAndTextTuples = [
-    (KEYBIND_STYLE, "↑/k"),
-    ("bold", " ScrlUp "),
-    (KEYBIND_STYLE, "↓/j"),
-    ("bold", " ScrlDown "),
+    ("", " "),
+    (KEYBIND_STYLE, "↑/↓/k/j"),
+    ("bold", " Scroll "),
+    (KEYBIND_STYLE, "←/→/h/l"),
+    ("bold", " Sorting "),
+    (KEYBIND_STYLE, "/"),
+    ("bold", " Filter "),
     (KEYBIND_STYLE, "x"),
     ("bold", " Kill "),
     (KEYBIND_STYLE, "q"),
@@ -79,23 +106,55 @@ class ProcessView:
         self._header: list[StyleAndTextTuples] = []
         self._body: list[StyleAndTextTuples] = []
         self._pids: list[int] = []
+        self.sort_by: int = 0
+        self._sorted_by = -1
+        self._query = ""
+        self.num_procs = 0
 
     def _update(self):
         procs = proc.get_procs() or []
         width = get_app().output.get_size().columns
-        if procs is self._procs and width == self._width:
+        q = search.text.lower()
+        if (
+            procs is self._procs
+            and width == self._width
+            and self.sort_by == self._sorted_by
+            and q == self._query
+        ):
             return
-        self._width = width
-        self._procs = procs
+        self._procs, self._width, self._sorted_by, self._query = (
+            procs,
+            width,
+            self.sort_by,
+            q,
+        )
+
+        self.num_procs = len(self._procs)
+
+        sorted_procs = procs
+        if q:
+            sorted_procs = [
+                p
+                for p in procs
+                if q in (p.get("name") or "").lower()
+                or q in " ".join(p.get("exe") or []).lower()
+                or q == str(p["pid"])
+            ]
+        sort_key = sorters_list[self.sort_by]
+        sorted_procs = sorted(
+            sorted_procs,
+            key=SORTERS[sort_key],
+            reverse=sort_key not in ASCENDING_DEFAULT,
+        )
         self._header, self._body = render_table(
-            *get_table(ATTRS, procs),
+            *get_table(ATTRS, sorted_procs),
             style=style_process,
             widths=COL_WIDTHS_DISPLAY,
             align=COL_ALIGN_DISPLAY,
             trunc=COL_TRUNCATE_DISPLAY,
             max_width=width,
         )
-        self._pids = [p["pid"] for p in procs]
+        self._pids = [p["pid"] for p in sorted_procs]
 
     def idx(self) -> int:
         self._update()
@@ -141,69 +200,156 @@ body_window = Window(
     ),
 )
 
+search = TextArea(
+    multiline=False,
+    prompt=" / ",
+    height=1,
+)
+
+searching = has_focus(search)
+search_bar = ConditionalContainer(
+    search,
+    filter=searching | Condition(lambda: bool(search.text)),
+)
+
 root_container = HSplit(
     [
         VSplit(
             [
-                HSplit(
-                    [
-                        Window(content=FormattedTextControl(text="CPU")),
-                        Window(
-                            content=FormattedTextControl(
-                                text=lambda: f"Used: {cpu.used_percentage:.1f}% Temp: {cpu.temperature}°C"
-                            )
-                        ),
-                    ]
+                Frame(
+                    title="CPU",
+                    body=HSplit(
+                        [
+                            Window(
+                                content=FormattedTextControl(
+                                    text=lambda: f"Used: {cpu.used_percentage:.1f}% Temp: {cpu.temperature}°C"
+                                )
+                            ),
+                        ]
+                    ),
                 ),
-                HSplit(
-                    [
-                        Window(content=FormattedTextControl(text="Memory")),
-                        Window(
-                            content=FormattedTextControl(
-                                text=lambda: f"Used: {autofmt_bytes(mem.data.used)} ({mem.data.percent}%) Total: {autofmt_bytes(mem.data.total)}\nAvailable: {autofmt_bytes(mem.data.available)} Free: {autofmt_bytes(mem.data.free)}"
-                            )
-                        ),
-                    ]
+                Frame(
+                    title="Memory",
+                    body=HSplit(
+                        [
+                            Window(
+                                content=FormattedTextControl(
+                                    text=lambda: f"Used: {autofmt_bytes(mem.data.used)} ({mem.data.percent}%) Total: {autofmt_bytes(mem.data.total)}\nAvailable: {autofmt_bytes(mem.data.available)} Free: {autofmt_bytes(mem.data.free)}"
+                                )
+                            ),
+                        ]
+                    ),
                 ),
-            ]
+            ],
+            height=4,
         ),
-        Window(height=1, char="─"),
-        Window(content=FormattedTextControl(text=view.render_header)),
-        body_window,
-        Window(height=1, content=FormattedTextControl(text=stat.text)),
-    ]
+        Frame(
+            title="Processes",
+            body=HSplit(
+                [
+                    VSplit(
+                        [
+                            ConditionalContainer(
+                                Window(
+                                    content=FormattedTextControl(
+                                        text=autostyle_text(
+                                            text=f" {view.num_procs} processes",
+                                            style_all="bold",
+                                        )
+                                    )
+                                ),
+                                filter=~(
+                                    searching | Condition(lambda: bool(search.text))
+                                ),
+                            ),
+                            search_bar,
+                            Window(
+                                align=WindowAlign.RIGHT,
+                                content=FormattedTextControl(
+                                    text=lambda: [
+                                        ("bold", " Sort by: "),
+                                        ("ansibrightblack", "❮"),
+                                        (
+                                            "ansicyan bold",
+                                            ATTRS_MAP.get(
+                                                sorters_list[view.sort_by], ""
+                                            ),
+                                        ),
+                                        ("ansibrightblack", "❯ "),
+                                    ]
+                                ),
+                            ),
+                        ]
+                    ),
+                    Window(content=FormattedTextControl(text=view.render_header)),
+                    body_window,
+                    Window(height=1, content=FormattedTextControl(text=stat.text)),
+                ]
+            ),
+        ),
+    ],
 )
 
-layout = Layout(root_container)
+layout = Layout(root_container, focused_element=body_window)
 kb = KeyBindings()
 
 confirming = Condition(lambda: stat.in_confirmation)
 
+nor = ~confirming & ~searching
+
+
+@kb.add("/", filter=nor)
+def _(e):
+    e.app.layout.focus(search)
+
+
+@kb.add("enter", filter=searching)
+def _(e):
+    e.app.layout.focus(body_window)
+
+
+@kb.add("escape")
+def _(e):
+    search.text = ""
+    e.app.layout.focus(body_window)
+
 
 @kb.add("y", filter=confirming)
-def _(event):
+def _(e):
     stat.recieve_user_input(True)
 
 
 @kb.add("n", filter=confirming)
-def _(event):
+def _(e):
     stat.recieve_user_input(False)
 
 
-@kb.add("q", filter=~confirming)
-@kb.add("c-c", filter=~confirming)
+@kb.add("q", filter=nor)
+@kb.add("c-c", filter=nor)
 def exit_(e):
     e.app.exit()
 
 
-@kb.add("up", filter=~confirming)
-@kb.add("k", filter=~confirming)
+@kb.add("up", filter=nor)
+@kb.add("k", filter=nor)
 def _(e):
     view.move(-1)
 
 
-@kb.add("down", filter=~confirming)
-@kb.add("j", filter=~confirming)
+@kb.add("left", filter=nor)
+@kb.add("h", filter=nor)
+def _(e):
+    view.sort_by = (view.sort_by - 1) % len(SORTERS)
+
+
+@kb.add("right", filter=nor)
+@kb.add("l", filter=nor)
+def _(e):
+    view.sort_by = (view.sort_by - 1) % len(SORTERS)
+
+
+@kb.add("down", filter=nor)
+@kb.add("j", filter=nor)
 def _(e):
     view.move(1)
 
@@ -247,6 +393,8 @@ def _(e):
 
 
 app = Application(key_bindings=kb, layout=layout, full_screen=True, refresh_interval=1)
+app.ttimeoutlen = 0
+app.timeoutlen = 0
 
 
 def main():
