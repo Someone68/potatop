@@ -292,9 +292,12 @@ root_container = HSplit(
                                     ]
                                 ),
                             ),
-                        ]
+                        ],
+                        height=1,
                     ),
-                    Window(content=FormattedTextControl(text=view.render_header)),
+                    Window(
+                        content=FormattedTextControl(text=view.render_header), height=1
+                    ),
                     body_window,
                     Window(height=1, content=FormattedTextControl(text=stat.text)),
                 ]
