@@ -1,7 +1,7 @@
 # potatop
 
 a simple process viewer in your terminal (ptop for short).
-[demo gif](https://github.com/Someone68/potatop/blob/main/demo.gif?raw=true)
+![demo gif](https://github.com/Someone68/potatop/blob/main/demo.gif?raw=true)
 
 ## Quickstart
 
