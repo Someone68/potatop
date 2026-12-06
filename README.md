@@ -1,33 +1,40 @@
 # potatop
 
 a simple process viewer in your terminal (ptop for short).
+[demo gif](https://github.com/Someone68/potatop/blob/main/demo.gif?raw=true)
 
-# Installation
+## Quickstart
 
-placeholder
+With pipx:
 
-# Features
+```bash
+pipx install potatop
+ptop
+```
+
+## Features
 
 - process list with kill shortcut
-- system resource usage
+- filtering processes
+- sort by cpu, mem, pid, and more
+- system cpu and memory usage
 
-# Roadmap
+## Roadmap
 
-- process sorting/searching
 - bars/graphs for system resource usage
-- configurable layouts
+- configurable layouts, configuration in general
 - migrate from ansicolors to 256/truecolor
 
-# Usage
+## Usage
 
 - Run `ptop` in your terminal to open the app.
-- Scroll through processes and press `x` to terminate.
+- The keybinds are listed at the bottom status bar. Currently, they are not configurable.
 
-# Development
+## Development
 
 requirements:
 
-- python 3.11+ (deps installed automatically)
+- python 3.11.10+ (deps installed automatically)
 
 ```bash
 git clone https://github.com/Someone68/ptop.git && cd ptop
