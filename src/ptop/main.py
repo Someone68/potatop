@@ -1,26 +1,24 @@
 from functools import partial
+import threading
 from typing import Callable
 
 from prompt_toolkit import Application
-from prompt_toolkit.widgets import Frame, HorizontalLine, TextArea
 from prompt_toolkit.application import get_app
-from prompt_toolkit.filters import Condition, has_focus
 from prompt_toolkit.data_structures import Point
+from prompt_toolkit.filters import Condition, has_focus
 from prompt_toolkit.formatted_text import StyleAndTextTuples, to_formatted_text
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.layout.containers import (
     ConditionalContainer,
     HSplit,
+    VSplit,
     VerticalAlign,
     Window,
-    VSplit,
     WindowAlign,
 )
 from prompt_toolkit.layout.controls import FormattedTextControl
 from prompt_toolkit.layout.layout import Layout
-import threading
-
-from prompt_toolkit.shortcuts import yes_no_dialog
+from prompt_toolkit.widgets import Frame, HorizontalLine, TextArea
 from psutil import AccessDenied, NoSuchProcess, Process, TimeoutExpired
 
 from ptop.cpu import Cpu

@@ -1,5 +1,7 @@
 [project]
-name = "ptop"
+name = "potatop"
+description = "A simple task manager for windows and linux."
+readme = "README.md"
 requires-python = ">= 3.11.10"
 dependencies = ["prompt_toolkit", "psutil", "pywin32; sys_platform == 'win32'", "wmi; sys_platform == 'win32'"]
 dynamic = ["version"]

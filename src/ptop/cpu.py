@@ -1,13 +1,8 @@
 import sys
+import threading
 import time
 from typing import Callable
-from rich import print
-from rich.table import Table
-from rich.live import Live
-from rich.control import Control
-from rich.text import Text
-from ptop.console import console, term
-import threading
+
 from psutil import cpu_percent
 
 try:

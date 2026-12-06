@@ -1,6 +1,6 @@
-# ptop
+# potatop
 
-a simple process viewer in your terminal.
+a simple process viewer in your terminal (ptop for short).
 
 # Installation
 
