@@ -11,6 +11,7 @@ from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.layout.containers import (
     ConditionalContainer,
     HSplit,
+    VerticalAlign,
     Window,
     VSplit,
     WindowAlign,
@@ -67,6 +68,8 @@ DEFAULT_STATUSBAR: StyleAndTextTuples = [
     ("bold", " Scroll "),
     (KEYBIND_STYLE, "←/→/h/l"),
     ("bold", " Sorting "),
+    (KEYBIND_STYLE, "r"),
+    ("bold", " Reverse "),
     (KEYBIND_STYLE, "/"),
     ("bold", " Filter "),
     (KEYBIND_STYLE, "x"),
@@ -108,8 +111,10 @@ class ProcessView:
         self._pids: list[int] = []
         self.sort_by: int = 0
         self._sorted_by = -1
+        self._reversed = False
         self._query = ""
         self.num_procs = 0
+        self.reverse_sort = False
 
     def _update(self):
         procs = proc.get_procs() or []
@@ -119,13 +124,15 @@ class ProcessView:
             procs is self._procs
             and width == self._width
             and self.sort_by == self._sorted_by
+            and self.reverse_sort == self._reversed
             and q == self._query
         ):
             return
-        self._procs, self._width, self._sorted_by, self._query = (
+        self._procs, self._width, self._sorted_by, self._reversed, self._query = (
             procs,
             width,
             self.sort_by,
+            self.reverse_sort,
             q,
         )
 
@@ -141,10 +148,11 @@ class ProcessView:
                 or q == str(p["pid"])
             ]
         sort_key = sorters_list[self.sort_by]
+        og_rev = sort_key not in ASCENDING_DEFAULT
         sorted_procs = sorted(
             sorted_procs,
             key=SORTERS[sort_key],
-            reverse=sort_key not in ASCENDING_DEFAULT,
+            reverse=not og_rev if self.reverse_sort else og_rev,
         )
         self._header, self._body = render_table(
             *get_table(ATTRS, sorted_procs),
@@ -275,7 +283,12 @@ root_container = HSplit(
                                                 sorters_list[view.sort_by], ""
                                             ),
                                         ),
-                                        ("ansibrightblack", "❯ "),
+                                        (
+                                            ("bold fg:ansired", " (rev)")
+                                            if view.reverse_sort
+                                            else ("", "")
+                                        ),
+                                        ("ansibrightblack", "❯"),
                                     ]
                                 ),
                             ),
@@ -296,6 +309,11 @@ kb = KeyBindings()
 confirming = Condition(lambda: stat.in_confirmation)
 
 nor = ~confirming & ~searching
+
+
+@kb.add("r", filter=nor)
+def _(e):
+    view.reverse_sort = not view.reverse_sort
 
 
 @kb.add("/", filter=nor)
